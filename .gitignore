@@ -1,1 +1,4 @@
 .env
+
+state.json
+state/cookies.json

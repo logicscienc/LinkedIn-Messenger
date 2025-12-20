@@ -45,7 +45,7 @@ func readVisiblePost(page *rod.Page) {
 
 	log.Println("Reading visible post")
 
-	// ✅ THIS WAS MISSING
+	
 	ExtractPostText(post)
 }
 

@@ -18,40 +18,33 @@ import (
 func Login(page *rod.Page, creds config.Credentials) (AuthResult, error) {
 	forceFresh := os.Getenv("FORCE_FRESH_LOGIN") == "true"
 
-	// 1️⃣ Try cookie reuse
-	// 1️⃣ Try cookie reuse
-if !forceFresh && loadCookies(page) {
-	log.Println("✅ Session restored using cookies")
+	// 1️ Try cookie reuse
+	if !forceFresh && loadCookies(page) {
+		log.Println(" Session restored using cookies")
 
-	// Give LinkedIn a moment after reload
-	time.Sleep(2 * time.Second)
+		time.Sleep(2 * time.Second)
 
-	if isAlreadyLoggedIn(page) {
-		log.Println("ℹ️ Already logged in via cookies")
-		return AuthSuccess, nil
-	}
-
-	log.Println("⚠️ Cookies invalid, falling back to manual login")
-}
-
-
-	log.Println("➡️ Proceeding with manual login")
-page.MustWaitLoad()
-
-
-	// 2️⃣ Detect login form safely
-	username, err := page.Timeout(5 * time.Second).Element(`#username`)
-	if err != nil {
-		// Could be already logged in via session
 		if isAlreadyLoggedIn(page) {
-			log.Println("ℹ️ Already logged in")
+			log.Println("ℹ Already logged in via cookies")
 			return AuthSuccess, nil
 		}
-		log.Println("❌ Username field not found — login page not reachable")
+
+		log.Println("Cookies invalid, falling back to manual login")
+	}
+
+	
+	log.Println("➡️ Navigating to login page")
+	page.MustNavigate("https://www.linkedin.com/login")
+	page.MustWaitLoad()
+
+	// 2️ Detect login form safely
+	username, err := page.Timeout(10 * time.Second).Element(`#username`)
+	if err != nil {
+		log.Println("Username field not found on login page")
 		return AuthUnknownFailure, errors.New("login form not found")
 	}
 
-	// 3️⃣ Enter credentials with human-like delays
+	// 3️ Enter credentials
 	stealth.HumanDelay(1000, 2000)
 	username.MustInput(creds.Email)
 
@@ -61,33 +54,18 @@ page.MustWaitLoad()
 	stealth.HumanDelay(1000, 2000)
 	page.MustElement(`button[type="submit"]`).MustClick()
 
-	// 4️⃣ Wait for feed-specific element to ensure full login
-	page.Timeout(10 * time.Second).MustElement("div.feed-shared-update-v2") // wait for first post
+	// 4️ Wait for feed
+	page.Timeout(15 * time.Second).MustElement("div.feed-shared-update-v2")
 
-	// 5️⃣ Short delay to allow LinkedIn to finalize cookies
 	time.Sleep(2 * time.Second)
 
-	// 6️⃣ Save cookies now that login is complete
+	// 5️ Save cookies
 	saveCookies(page)
 
-	// 7️⃣ Check login result
-	if isLoginSuccessful(page) {
-		log.Println("✅ Login successful")
-		return AuthSuccess, nil
-	}
-
-	if isInvalidCredentials(page) {
-		log.Println("❌ Invalid LinkedIn credentials")
-		return AuthInvalidCredentials, errors.New("invalid credentials")
-	}
-
-	if isCheckpoint(page) {
-		log.Println("⚠️ Security checkpoint detected (2FA/CAPTCHA)")
-		return AuthCheckpoint, errors.New("checkpoint detected")
-	}
-
-	return AuthUnknownFailure, nil
+	log.Println("Login successful")
+	return AuthSuccess, nil
 }
+
 
 
 // ---------------- Cookie helpers ----------------
@@ -124,7 +102,7 @@ func loadCookies(page *rod.Page) bool {
 
 	proto.NetworkSetCookies{Cookies: params}.Call(page)
 
-	log.Println("✅ Cookies loaded, refreshing page...")
+	log.Println(" Cookies loaded, refreshing page...")
 	page.MustReload()
 	page.MustWaitLoad()
 
@@ -142,7 +120,7 @@ func saveCookies(page *rod.Page) {
 	defer file.Close()
 
 	json.NewEncoder(file).Encode(cookies)
-	log.Println("✅ Cookies saved for next session")
+	log.Println("Cookies saved for next session")
 }
 
 // ---------------- Login state helpers ----------------
@@ -162,18 +140,18 @@ func isInvalidCredentials(page *rod.Page) bool {
 func isAlreadyLoggedIn(page *rod.Page) bool {
 	url := page.MustInfo().URL
 
-	// 1️⃣ Quick URL check
+	// 1️ Quick URL check
 	if strings.Contains(url, "linkedin.com/feed") {
 		return true
 	}
 
-	// 2️⃣ Look for feed-specific element (first post container)
+	// 2️ Look for feed-specific element (first post container)
 	feedVisible, _, _ := page.Timeout(5 * time.Second).Has("div.feed-shared-update-v2")
 	if feedVisible {
 		return true
 	}
 
-	// 3️⃣ Optional: detect top nav profile button as a fallback
+	// 3️ Optional: detect top nav profile button as a fallback
 	profileBtn, _, _ := page.Timeout(3 * time.Second).Has("img.global-nav__me-photo")
 	if profileBtn {
 		return true

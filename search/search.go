@@ -62,8 +62,8 @@ func SearchProfiles(page *rod.Page, baseURL string, maxPages int) ([]string, err
 		}
 
 		log.Printf("[SEARCH] Page %d: Extracted %d new profiles\n", pageNum+1, len(profiles))
-		
-		// Optional: pause between pages
+
+		// pause between pages
 		stealth.HumanDelay(2000, 4000)
 	}
 
