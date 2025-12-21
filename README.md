@@ -1,5 +1,11 @@
 # LinkedIn Messenger Automation (Golang – Proof of Concept)
 
+
+## 🎥 Demo Video
+
+Watch the full demo here:
+https://www.loom.com/share/ab2df39e05644a4bb09a2dc9800dbe10
+
 > **Educational & Evaluation Purpose Only**  
 > This project is a technical proof-of-concept created solely for learning, experimentation, and candidate evaluation.  
 > It **must not** be used in production or for real LinkedIn automation.
